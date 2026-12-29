@@ -203,17 +203,18 @@ function collection_status_badge(string $status): string {
   $styles = ['paused' => 'bg-amber-600', 'completed' => 'bg-emerald-600', 'abandoned' => 'bg-rose-700'];
   return '<span class="' . ($styles[$status] ?? 'bg-slate-600') . ' text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex-shrink-0">' . htmlspecialchars($status) . '</span>';
 }
-function render_tree($parentId, $byParent, $depth = 0) {
+function render_tree($parentId, $byParent, $depth = 0, $ancestorClosed = false) {
   global $taskCounts, $completedCounts, $viewId;
   $children = $byParent[$parentId] ?? [];
   foreach ($children as $c):
     $typeColor = $c['type'] === 'Initiative' ? 'text-sky-400' : 'text-violet-400';
     $typeBg = $c['type'] === 'Initiative' ? 'bg-sky-600' : 'bg-violet-600';
     $cStatus = $c['status'] ?? 'active';
+    $effectiveClosed = $ancestorClosed || $cStatus !== 'active';
   ?>
     <div class="collection-row group<?= $c['id'] === $viewId ? ' active-row' : '' ?>" draggable="true" data-id="<?= $c['id'] ?>">
       <div class="flex items-center justify-between p-3 rounded-md hover:bg-slate-700/50 transition-colors" style="margin-left: <?= $depth * 24 ?>px">
-        <div class="flex items-center gap-3 min-w-0<?= $cStatus !== 'active' ? ' opacity-50' : '' ?>">
+        <div class="flex items-center gap-3 min-w-0<?= $effectiveClosed ? ' opacity-50' : '' ?>">
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-5 h-5 text-slate-500 cursor-grab flex-shrink-0 drag-handle">
             <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 9h16.5m-16.5 6.75h16.5"/>
           </svg>
@@ -250,7 +251,7 @@ function render_tree($parentId, $byParent, $depth = 0) {
         </div>
       </div>
     </div>
-    <?php render_tree($c['id'], $byParent, $depth + 1);
+    <?php render_tree($c['id'], $byParent, $depth + 1, $effectiveClosed);
   endforeach;
 }
 ?>

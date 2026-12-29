@@ -436,7 +436,7 @@ function clear_active_timer(int $userId): void {
 function get_collections(int $userId): array {
   $stmt = db()->prepare('SELECT * FROM collections WHERE user_id = ? ORDER BY name ASC');
   $stmt->execute([$userId]);
-  return array_map(function($r) {
+  $cols = array_map(function($r) {
     return [
       'id' => (int)$r['id'],
       'type' => $r['type'],
@@ -447,6 +447,14 @@ function get_collections(int $userId): array {
       'createdAt' => $r['created_at'],
     ];
   }, $stmt->fetchAll());
+  // Active first, then paused, completed, abandoned; alphabetical within a band.
+  $rank = array_flip(COLLECTION_STATUSES);
+  usort($cols, function($a, $b) use ($rank) {
+    $ra = $rank[$a['status']] ?? 0;
+    $rb = $rank[$b['status']] ?? 0;
+    return $ra !== $rb ? $ra <=> $rb : strcasecmp($a['name'], $b['name']);
+  });
+  return $cols;
 }
 
 function get_collection(int $userId, int $id): ?array {

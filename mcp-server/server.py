@@ -203,7 +203,7 @@ def delete_completion(completion_id: int) -> str:
 @server.tool()
 def list_collections() -> str:
     """List all collections (projects/initiatives) with type, name, description, parentId,
-    and how many tasks each contains."""
+    status (active|paused|completed|abandoned), and how many tasks each contains."""
     return _ok(_request("GET", "/collections"))
 
 
@@ -417,9 +417,13 @@ def save_collection(
     description: str | None = None,
     parent_id: int | None = None,
     collection_id: int | None = None,
+    status: str | None = None,
 ) -> str:
     """Create or update a collection (Project/Initiative). If collection_id is given, updates
-    that collection; otherwise creates a new one. A parent_id makes it a sub-collection."""
+    that collection; otherwise creates a new one. A parent_id makes it a sub-collection.
+    status: active | paused | completed | abandoned. Defaults to active on create; on update
+    an omitted status leaves the current one unchanged. Tasks in a non-active collection
+    (or under a non-active ancestor) are excluded from get_next_up."""
     body: dict[str, Any] = {"name": name, "type": type}
     if description is not None:
         body["description"] = description
@@ -427,6 +431,8 @@ def save_collection(
         body["parentId"] = parent_id
     if collection_id is not None:
         body["id"] = collection_id
+    if status is not None:
+        body["status"] = status
     return _ok(_request("POST", "/collections", body))
 
 

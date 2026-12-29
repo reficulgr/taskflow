@@ -81,6 +81,7 @@ switch ($action) {
       'name' => trim($_POST['name'] ?? ''),
       'description' => trim($_POST['description'] ?? '') ?: null,
       'parentId' => !empty($_POST['parent_id']) ? (int)$_POST['parent_id'] : null,
+      'status' => $_POST['status'] ?? null,
     ]);
     redirect('collections.php');
   }

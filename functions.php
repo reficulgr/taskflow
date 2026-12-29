@@ -15,6 +15,7 @@ const DEFAULT_BUDGETS = [
   ['Exploration', 240, 360], ['Entertainment', 240, 360], ['Social-Household', 120, 240],
 ];
 const DURATIONS = [15, 30, 45, 60, 75, 90, 120, 180];
+const COLLECTION_STATUSES = ['active', 'paused', 'completed', 'abandoned'];
 
 function is_weekday(): bool { $d = (int)date('N'); return $d >= 1 && $d <= 5; }
 
@@ -266,7 +267,22 @@ function select_top_three(int $userId): array {
   $transfers = get_daily_transfers($userId);
   $weekday = is_weekday();
 
-  $eligible = array_filter($tasks, function($task) use ($budgets, $transfers, $weekday, $userId, $completed) {
+  // Closed collections (own status or any ancestor not 'active') drop out of next-up.
+  $colStatus = [];
+  $colParent = [];
+  foreach (get_collections($userId) as $c) { $colStatus[$c['id']] = $c['status']; $colParent[$c['id']] = $c['parentId']; }
+  $inClosedCollection = function (?int $colId) use ($colStatus, $colParent): bool {
+    $seen = [];
+    while ($colId !== null && !isset($seen[$colId])) {
+      $seen[$colId] = true;
+      if (($colStatus[$colId] ?? 'active') !== 'active') return true;
+      $colId = $colParent[$colId] ?? null;
+    }
+    return false;
+  };
+
+  $eligible = array_filter($tasks, function($task) use ($budgets, $transfers, $weekday, $userId, $completed, $inClosedCollection) {
+    if ($task['collectionId'] !== null && $inClosedCollection($task['collectionId'])) return false;
     if (is_snoozed($task)) return false;
     $b = null;
     foreach ($budgets as $budget) { if ($budget['category'] === $task['category']) { $b = $budget; break; } }
@@ -427,6 +443,7 @@ function get_collections(int $userId): array {
       'name' => $r['name'],
       'description' => $r['description'] ?: null,
       'parentId' => $r['parent_id'] !== null ? (int)$r['parent_id'] : null,
+      'status' => $r['status'] ?? 'active',
       'createdAt' => $r['created_at'],
     ];
   }, $stmt->fetchAll());
@@ -443,18 +460,25 @@ function get_collection(int $userId, int $id): ?array {
     'name' => $row['name'],
     'description' => $row['description'] ?: null,
     'parentId' => $row['parent_id'] !== null ? (int)$row['parent_id'] : null,
+    'status' => $row['status'] ?? 'active',
     'createdAt' => $row['created_at'],
   ];
 }
 
 function save_collection(int $userId, array $data): int {
+  $status = $data['status'] ?? null;
+  if ($status !== null && !in_array($status, COLLECTION_STATUSES, true)) $status = null;
   if (!empty($data['id'])) {
-    $stmt = db()->prepare('UPDATE collections SET type=?, name=?, description=?, parent_id=? WHERE id=? AND user_id=?');
-    $stmt->execute([$data['type'], $data['name'], $data['description'] ?? null, $data['parentId'] ?? null, $data['id'], $userId]);
+    if ($status === null) {
+      $current = get_collection($userId, (int)$data['id']);
+      $status = $current['status'] ?? 'active';
+    }
+    $stmt = db()->prepare('UPDATE collections SET type=?, name=?, description=?, parent_id=?, status=? WHERE id=? AND user_id=?');
+    $stmt->execute([$data['type'], $data['name'], $data['description'] ?? null, $data['parentId'] ?? null, $status, $data['id'], $userId]);
     return (int)$data['id'];
   }
-  $stmt = db()->prepare('INSERT INTO collections (user_id, type, name, description, parent_id) VALUES (?, ?, ?, ?, ?)');
-  $stmt->execute([$userId, $data['type'], $data['name'], $data['description'] ?? null, $data['parentId'] ?? null]);
+  $stmt = db()->prepare('INSERT INTO collections (user_id, type, name, description, parent_id, status) VALUES (?, ?, ?, ?, ?, ?)');
+  $stmt->execute([$userId, $data['type'], $data['name'], $data['description'] ?? null, $data['parentId'] ?? null, $status ?? 'active']);
   return (int)db()->lastInsertId();
 }
 

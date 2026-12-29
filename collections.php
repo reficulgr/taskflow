@@ -199,20 +199,26 @@ $pebbleInc = get_pebble_increment($user['id']);
 
 $byParent = [];
 foreach ($collections as $c) { $byParent[$c['parentId']][] = $c; }
+function collection_status_badge(string $status): string {
+  $styles = ['paused' => 'bg-amber-600', 'completed' => 'bg-emerald-600', 'abandoned' => 'bg-rose-700'];
+  return '<span class="' . ($styles[$status] ?? 'bg-slate-600') . ' text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex-shrink-0">' . htmlspecialchars($status) . '</span>';
+}
 function render_tree($parentId, $byParent, $depth = 0) {
   global $taskCounts, $completedCounts, $viewId;
   $children = $byParent[$parentId] ?? [];
   foreach ($children as $c):
     $typeColor = $c['type'] === 'Initiative' ? 'text-sky-400' : 'text-violet-400';
     $typeBg = $c['type'] === 'Initiative' ? 'bg-sky-600' : 'bg-violet-600';
+    $cStatus = $c['status'] ?? 'active';
   ?>
     <div class="collection-row group<?= $c['id'] === $viewId ? ' active-row' : '' ?>" draggable="true" data-id="<?= $c['id'] ?>">
       <div class="flex items-center justify-between p-3 rounded-md hover:bg-slate-700/50 transition-colors" style="margin-left: <?= $depth * 24 ?>px">
-        <div class="flex items-center gap-3 min-w-0">
+        <div class="flex items-center gap-3 min-w-0<?= $cStatus !== 'active' ? ' opacity-50' : '' ?>">
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-5 h-5 text-slate-500 cursor-grab flex-shrink-0 drag-handle">
             <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 9h16.5m-16.5 6.75h16.5"/>
           </svg>
           <span class="<?= $typeBg ?> text-white text-xs font-bold px-2 py-0.5 rounded-full flex-shrink-0"><?= $c['type'] === 'Initiative' ? 'I' : 'P' ?></span>
+          <?= $cStatus !== 'active' ? collection_status_badge($cStatus) : '' ?>
           <div class="min-w-0">
             <div class="flex items-center gap-2">
               <p class="font-bold text-slate-100 truncate"><?= htmlspecialchars($c['name']) ?></p>
@@ -290,6 +296,14 @@ function render_tree($parentId, $byParent, $depth = 0) {
           </div>
         </div>
         <div>
+          <label class="block text-sm font-medium text-slate-300 mb-1">Status</label>
+          <select name="status" class="w-full p-2 bg-slate-700 border border-slate-600 rounded-md focus:ring-2 focus:ring-accent-400 focus:outline-none">
+            <?php foreach (COLLECTION_STATUSES as $st): ?>
+              <option value="<?= $st ?>" <?= (($editCol['status'] ?? 'active') === $st) ? 'selected' : '' ?>><?= ucfirst($st) ?></option>
+            <?php endforeach; ?>
+          </select>
+        </div>
+        <div>
           <label class="block text-sm font-medium text-slate-300 mb-1">Name</label>
           <input type="text" name="name" required value="<?= htmlspecialchars($editCol['name'] ?? '') ?>" class="w-full p-2 bg-slate-700 border border-slate-600 rounded-md focus:ring-2 focus:ring-accent-400 focus:outline-none">
         </div>
@@ -353,6 +367,7 @@ function render_tree($parentId, $byParent, $depth = 0) {
         <div class="flex items-center gap-2 mb-1">
           <span class="<?= $viewCol['type'] === 'Initiative' ? 'bg-sky-600' : 'bg-violet-600' ?> text-white text-xs font-bold px-2 py-0.5 rounded-full flex-shrink-0"><?= $viewCol['type'] ?></span>
           <h1 class="text-3xl font-bold text-slate-100 truncate"><?= htmlspecialchars($viewCol['name']) ?></h1>
+          <?php if (($viewCol['status'] ?? 'active') !== 'active') echo collection_status_badge($viewCol['status']); ?>
         </div>
         <?php if ($viewCol['description']): ?><p class="text-sm text-slate-400 mt-1"><?= htmlspecialchars($viewCol['description']) ?></p><?php endif; ?>
       </div>

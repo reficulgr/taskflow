@@ -21,6 +21,7 @@ CREATE TABLE collections (
   id INT AUTO_INCREMENT PRIMARY KEY,
   user_id INT NOT NULL,
   type VARCHAR(20) NOT NULL,
+  status VARCHAR(20) NOT NULL DEFAULT 'active',
   name VARCHAR(255) NOT NULL,
   description TEXT,
   parent_id INT NULL,

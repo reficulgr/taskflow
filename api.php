@@ -493,6 +493,10 @@ try {
     $d = api_body();
     $name = trim($d['name'] ?? '');
     if ($name === '') api_send(['error' => 'name is required'], 422);
+    $status = $d['status'] ?? null;
+    if ($status !== null && !in_array($status, COLLECTION_STATUSES, true)) {
+      api_send(['error' => 'invalid status (active|paused|completed|abandoned)'], 422);
+    }
     $id = !empty($d['id']) ? (int)$d['id'] : null;
     $newId = save_collection($user['id'], [
       'id' => $id,
@@ -500,6 +504,7 @@ try {
       'name' => $name,
       'description' => isset($d['description']) ? (trim($d['description']) ?: null) : null,
       'parentId' => !empty($d['parentId']) ? (int)$d['parentId'] : null,
+      'status' => $status,
     ]);
     $col = get_collection($user['id'], $newId);
     api_send($col, $id ? 200 : 201);
